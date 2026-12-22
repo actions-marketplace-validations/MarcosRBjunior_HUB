@@ -20062,7 +20062,7 @@ var require_package = __commonJS({
   "node_modules/@slack/web-api/package.json"(exports, module) {
     module.exports = {
       name: "@slack/web-api",
-      version: "8.7.0",
+      version: "8.10.0",
       description: "Official library for using the Slack Platform's Web API",
       author: "Slack Technologies, LLC",
       license: "MIT",
@@ -20103,7 +20103,7 @@ var require_package = __commonJS({
         docs: "npx typedoc --plugin typedoc-plugin-markdown",
         prepack: "npm run build",
         test: "npm run build && npm run test:types && bash -c 'node --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=test-results.xml --import tsx --test src/*.test.ts'",
-        "test:coverage": "npm run build && npm run test:types && node --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=lcov.info --test-reporter=junit --test-reporter-destination=test-results.xml --import tsx --test src/*.test.ts",
+        "test:coverage": "npm run build && npm run test:types && node --experimental-test-coverage --experimental-test-isolation=none --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=lcov.info --test-reporter=junit --test-reporter-destination=test-results.xml --import tsx --test src/*.test.ts",
         "test:integration": "npm run build && node test/integration/commonjs-project/index.js && node test/integration/esm-project/index.mjs && npm run test:integration:ts",
         "test:integration:ts": "cd test/integration/ts-4.7-project && npm i && npm run build",
         "test:types": "tsd",
@@ -20111,7 +20111,7 @@ var require_package = __commonJS({
       },
       dependencies: {
         "@slack/logger": "^5.0.0",
-        "@slack/types": "^3.3.1",
+        "@slack/types": "^3.6.0",
         "@types/node": ">=20",
         "@types/retry": "0.12.5",
         eventemitter3: "^5.0.1",
@@ -20337,7 +20337,7 @@ var require_retry_policies = __commonJS({
   "node_modules/@slack/web-api/dist/retry-policies.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
-    exports.rapidRetryPolicy = exports.fiveRetriesInFiveMinutes = exports.tenRetriesInAboutThirtyMinutes = void 0;
+    exports.retryPolicies = exports.rapidRetryPolicy = exports.fiveRetriesInFiveMinutes = exports.tenRetriesInAboutThirtyMinutes = void 0;
     exports.tenRetriesInAboutThirtyMinutes = {
       retries: 10,
       factor: 1.96821,
@@ -20351,12 +20351,12 @@ var require_retry_policies = __commonJS({
       minTimeout: 0,
       maxTimeout: 1
     };
-    var policies = {
+    exports.retryPolicies = {
       tenRetriesInAboutThirtyMinutes: exports.tenRetriesInAboutThirtyMinutes,
       fiveRetriesInFiveMinutes: exports.fiveRetriesInFiveMinutes,
       rapidRetryPolicy: exports.rapidRetryPolicy
     };
-    exports.default = policies;
+    exports.default = exports.retryPolicies;
   }
 });
 
@@ -20421,6 +20421,7 @@ var require_chat_stream = __commonJS({
         };
         this.state = "starting";
         this.streamArgs = args;
+        this.token = args.token;
       }
       /**
        * @description The message timestamp of the stream. Returns `undefined` until the first flush
@@ -21489,10 +21490,13 @@ var require_file_upload = __commonJS({
         channel_id: options.channels ?? options.channel_id,
         filename: options.filename ?? fileName,
         highlight_type: options.highlight_type,
+        icon_emoji: options.icon_emoji,
+        icon_url: options.icon_url,
         initial_comment: options.initial_comment,
         snippet_type: options.snippet_type,
         title: options.title ?? options.filename ?? fileName,
         // default title to filename unless otherwise specified
+        username: options.username,
         // calculated
         data: fileData,
         length: fileDataBytesLength
@@ -21520,8 +21524,8 @@ var require_file_upload = __commonJS({
     async function getMultipleFileUploadJobs(options, logger) {
       if ("file_uploads" in options) {
         return Promise.all(options.file_uploads.map(async (upload) => {
-          const { blocks, channel_id, channels, initial_comment, thread_ts } = upload;
-          if (blocks || channel_id || channels || initial_comment || thread_ts) {
+          const { blocks, channel_id, channels, icon_emoji, icon_url, initial_comment, thread_ts, username } = upload;
+          if (blocks || channel_id || channels || icon_emoji || icon_url || initial_comment || thread_ts || username) {
             throw new errors_1.WebAPIFileUploadInvalidArgumentsError(buildInvalidFilesUploadParamError());
           }
           const uploadJobArgs = {
@@ -21529,7 +21533,10 @@ var require_file_upload = __commonJS({
             blocks: options.blocks,
             channels: options.channels,
             channel_id: options.channel_id,
-            initial_comment: options.initial_comment
+            icon_emoji: options.icon_emoji,
+            icon_url: options.icon_url,
+            initial_comment: options.initial_comment,
+            username: options.username
           };
           if ("thread_ts" in options) {
             uploadJobArgs.thread_ts = options.thread_ts;
@@ -21623,7 +21630,7 @@ var require_file_upload = __commonJS({
     function getAllFileUploadsToComplete(fileUploads) {
       const toComplete = {};
       for (const upload of fileUploads) {
-        const { blocks, channel_id, thread_ts, highlight_type, initial_comment, file_id, title } = upload;
+        const { blocks, channel_id, thread_ts, highlight_type, icon_emoji, icon_url, initial_comment, file_id, title, username } = upload;
         if (file_id) {
           const compareString = `:::${channel_id}:::${thread_ts}:::${initial_comment}:::${JSON.stringify(blocks)}`;
           if (!Object.prototype.hasOwnProperty.call(toComplete, compareString)) {
@@ -21642,6 +21649,15 @@ var require_file_upload = __commonJS({
                 ...toComplete[compareString],
                 ...fileThreadDestinationArgument
               };
+            }
+            if (icon_emoji) {
+              toComplete[compareString].icon_emoji = icon_emoji;
+            }
+            if (icon_url) {
+              toComplete[compareString].icon_url = icon_url;
+            }
+            if (username) {
+              toComplete[compareString].username = username;
             }
             if ("token" in upload) {
               toComplete[compareString].token = upload.token;
@@ -21728,7 +21744,7 @@ var require_file_upload = __commonJS({
       return "Sharing files with multiple channels is no longer supported in v2. Share files in each channel separately instead.";
     }
     function buildInvalidFilesUploadParamError() {
-      return "You may supply file_uploads only for a single channel, message, or thread respectively. Therefore, please supply any channel_id, initial_comment or blocks, or thread_ts in the top-layer.";
+      return "You may supply file_uploads only for a single channel, message, or thread respectively. Therefore, please supply any channel_id, thread_ts, initial_comment or blocks, username, icon_emoji or icon_url at the top level.";
     }
   }
 });
@@ -22359,11 +22375,65 @@ var require_methods = __commonJS({
       }
       admin = {
         analytics: {
+          channels: {
+            /**
+             * @description Retrieves activity metrics for each channel of an organization or workspace for one day. Returns
+             * the same metrics as the channel analytics dashboard, sorted by channel ID.
+             * @see {@link https://docs.slack.dev/reference/methods/admin.analytics.channels.activity `admin.analytics.channels.activity` API reference}.
+             */
+            activity: bindApiCallWithOptionalArgument(this, "admin.analytics.channels.activity"),
+            /**
+             * @description Retrieves metadata for each channel of an organization or workspace: name, topic, purpose,
+             * sharing, and member counts as of the latest day with analytics data. Sorted by channel ID, with optional
+             * search by name.
+             * @see {@link https://docs.slack.dev/reference/methods/admin.analytics.channels.metadata `admin.analytics.channels.metadata` API reference}.
+             */
+            metadata: bindApiCallWithOptionalArgument(this, "admin.analytics.channels.metadata")
+          },
           /**
            * @description Retrieve analytics data for a given date, presented as a compressed JSON file.
-           * @see {@link https://docs.slack.dev/reference/methods/api.test `api.test` API reference}.
+           * @see {@link https://docs.slack.dev/reference/methods/admin.analytics.getFile `admin.analytics.getFile` API reference}.
            */
-          getFile: bindApiCall(this, "admin.analytics.getFile")
+          getFile: bindApiCall(this, "admin.analytics.getFile"),
+          members: {
+            /**
+             * @description Retrieves activity metrics for each member of an organization or workspace for one day.
+             * @see {@link https://docs.slack.dev/reference/methods/admin.analytics.members.activity `admin.analytics.members.activity` API reference}.
+             */
+            activity: bindApiCallWithOptionalArgument(this, "admin.analytics.members.activity"),
+            /**
+             * @description Retrieves profile metadata for each member of an organization or workspace.
+             * @see {@link https://docs.slack.dev/reference/methods/admin.analytics.members.metadata `admin.analytics.members.metadata` API reference}.
+             */
+            metadata: bindApiCallWithOptionalArgument(this, "admin.analytics.members.metadata")
+          },
+          messages: {
+            /**
+             * @description Retrieves activity metrics for messages from a given channel, created between oldest_ts and
+             * latest_ts
+             * @see {@link https://docs.slack.dev/reference/methods/admin.analytics.messages.activity `admin.analytics.messages.activity` API reference}.
+             */
+            activity: bindApiCall(this, "admin.analytics.messages.activity"),
+            /**
+             * @description Retrieves metadata for a list of messages from a given channel.
+             * @see {@link https://docs.slack.dev/reference/methods/admin.analytics.messages.metadata `admin.analytics.messages.metadata` API reference}.
+             */
+            metadata: bindApiCall(this, "admin.analytics.messages.metadata")
+          },
+          slackbot: {
+            /**
+             * @description Retrieve per-user Slackbot skill usage for an Enterprise organization on a single date, returned
+             * as paginated JSON.
+             * @see {@link https://docs.slack.dev/reference/methods/admin.analytics.slackbot.skills `admin.analytics.slackbot.skills` API reference}.
+             */
+            skills: bindApiCallWithOptionalArgument(this, "admin.analytics.slackbot.skills"),
+            /**
+             * @description Retrieve per-user Slackbot tool usage for an Enterprise organization on a single date, returned
+             * as paginated JSON.
+             * @see {@link https://docs.slack.dev/reference/methods/admin.analytics.slackbot.tools `admin.analytics.slackbot.tools` API reference}.
+             */
+            tools: bindApiCallWithOptionalArgument(this, "admin.analytics.slackbot.tools")
+          }
         },
         apps: {
           activities: {
@@ -22423,6 +22493,30 @@ var require_methods = __commonJS({
               }
             }
           },
+          permissions: {
+            /**
+             * @description Grant permission for entities to access an app that has its permission type set to
+             * named_entities
+             * @see {@link https://docs.slack.dev/reference/methods/admin.apps.permissions.add `admin.apps.permissions.add` API reference}.
+             */
+            add: bindApiCall(this, "admin.apps.permissions.add"),
+            /**
+             * @description Returns the permission type of an app and if applicable, includes the entities that have been
+             * granted access
+             * @see {@link https://docs.slack.dev/reference/methods/admin.apps.permissions.list `admin.apps.permissions.list` API reference}.
+             */
+            list: bindApiCall(this, "admin.apps.permissions.list"),
+            /**
+             * @description Revoke an entity's access to an app that has its permission type set to named_entities
+             * @see {@link https://docs.slack.dev/reference/methods/admin.apps.permissions.remove `admin.apps.permissions.remove` API reference}.
+             */
+            remove: bindApiCall(this, "admin.apps.permissions.remove"),
+            /**
+             * @description Set the permission type for who can access an app
+             * @see {@link https://docs.slack.dev/reference/methods/admin.apps.permissions.set `admin.apps.permissions.set` API reference}.
+             */
+            set: bindApiCall(this, "admin.apps.permissions.set")
+          },
           requests: {
             /**
              * @description Cancel app request for team.
@@ -22452,6 +22546,22 @@ var require_methods = __commonJS({
            * @see {@link https://docs.slack.dev/reference/methods/admin.apps.uninstall `admin.apps.uninstall` API reference}.
            */
           uninstall: bindApiCall(this, "admin.apps.uninstall")
+        },
+        audit: {
+          anomaly: {
+            allow: {
+              /**
+               * @description API to allow Enterprise org admins to read the allow list of IP blocks and ASNs from the enterprise configuration.
+               * @see {@link https://docs.slack.dev/reference/methods/admin.audit.anomaly.allow.getItem `admin.audit.anomaly.allow.getItem` API reference}.
+               */
+              getItem: bindApiCallWithOptionalArgument(this, "admin.audit.anomaly.allow.getItem"),
+              /**
+               * @description API to allow Enterprise org admins to write/overwrite the allow list of IP blocks and ASNs from the enterprise configuration.
+               * @see {@link https://docs.slack.dev/reference/methods/admin.audit.anomaly.allow.updateItem `admin.audit.anomaly.allow.updateItem` API reference}.
+               */
+              updateItem: bindApiCallWithOptionalArgument(this, "admin.audit.anomaly.allow.updateItem")
+            }
+          }
         },
         auth: {
           policy: {
@@ -22516,6 +22626,16 @@ var require_methods = __commonJS({
            */
           bulkMove: bindApiCall(this, "admin.conversations.bulkMove"),
           /**
+           * @description Exclude channels from Slack AI in bulk.
+           * @see {@link https://docs.slack.dev/reference/methods/admin.conversations.bulkSetExcludeFromSlackAi `admin.conversations.bulkSetExcludeFromSlackAi` API reference}.
+           */
+          bulkSetExcludeFromSlackAi: bindApiCall(this, "admin.conversations.bulkSetExcludeFromSlackAi"),
+          /**
+           * @description Set properties on channels in bulk.
+           * @see {@link https://docs.slack.dev/reference/methods/admin.conversations.bulkSetProperties `admin.conversations.bulkSetProperties` API reference}.
+           */
+          bulkSetProperties: bindApiCall(this, "admin.conversations.bulkSetProperties"),
+          /**
            * @description Convert a public channel to a private channel.
            * @see {@link https://docs.slack.dev/reference/methods/admin.conversations.convertToPrivate `admin.conversations.convertToPrivate` API reference}.
            */
@@ -22530,6 +22650,11 @@ var require_methods = __commonJS({
            * @see {@link https://docs.slack.dev/reference/methods/admin.conversations.create `admin.conversations.create` API reference}.
            */
           create: bindApiCall(this, "admin.conversations.create"),
+          /**
+           * @description Create a Salesforce channel for the corresponding object provided.
+           * @see {@link https://docs.slack.dev/reference/methods/admin.conversations.createForObjects `admin.conversations.createForObjects` API reference}.
+           */
+          createForObjects: bindApiCall(this, "admin.conversations.createForObjects"),
           /**
            * @description Delete a public or private channel.
            * @see {@link https://docs.slack.dev/reference/methods/admin.conversations.delete `admin.conversations.delete` API reference}.
@@ -22569,6 +22694,16 @@ var require_methods = __commonJS({
            * @see {@link https://docs.slack.dev/reference/methods/admin.conversations.invite `admin.conversations.invite` API reference}.
            */
           invite: bindApiCall(this, "admin.conversations.invite"),
+          /**
+           * @description Remove multiple users from a conversation. Admin version of conversations.kick with support for bulk user removal.
+           * @see {@link https://docs.slack.dev/reference/methods/admin.conversations.kick `admin.conversations.kick` API reference}.
+           */
+          kick: bindApiCall(this, "admin.conversations.kick"),
+          /**
+           * @description Link a Salesforce record to a channel.
+           * @see {@link https://docs.slack.dev/reference/methods/admin.conversations.linkObjects `admin.conversations.linkObjects` API reference}.
+           */
+          linkObjects: bindApiCall(this, "admin.conversations.linkObjects"),
           /**
            * @description Returns channels on the given team using the filters.
            * @see {@link https://docs.slack.dev/reference/methods/admin.conversations.lookup `admin.conversations.lookup` API reference}.
@@ -22625,7 +22760,12 @@ var require_methods = __commonJS({
            * @description Unarchive a public or private channel.
            * @see {@link https://docs.slack.dev/reference/methods/admin.conversations.unarchive `admin.conversations.unarchive` API reference}.
            */
-          unarchive: bindApiCall(this, "admin.conversations.unarchive")
+          unarchive: bindApiCall(this, "admin.conversations.unarchive"),
+          /**
+           * @description Unlink a Salesforce record from a channel.
+           * @see {@link https://docs.slack.dev/reference/methods/admin.conversations.unlinkObjects `admin.conversations.unlinkObjects` API reference}.
+           */
+          unlinkObjects: bindApiCall(this, "admin.conversations.unlinkObjects")
         },
         emoji: {
           /**
@@ -22809,31 +22949,89 @@ var require_methods = __commonJS({
         usergroups: {
           /**
            * @description Add up to one hundred default channels to an IDP group.
-           * @see {@link https://docs.slack.dev/reference/methods/admin.usergroups.addChannels `admin.teams.usergroups.addChannels` API reference}.
+           * @see {@link https://docs.slack.dev/reference/methods/admin.usergroups.addChannels `admin.usergroups.addChannels` API reference}.
            */
           addChannels: bindApiCall(this, "admin.usergroups.addChannels"),
           /**
            * @description Associate one or more default workspaces with an organization-wide IDP group.
-           * @see {@link https://docs.slack.dev/reference/methods/admin.usergroups.addTeams `admin.teams.usergroups.addTeams` API reference}.
+           * @see {@link https://docs.slack.dev/reference/methods/admin.usergroups.addTeams `admin.usergroups.addTeams` API reference}.
            */
           addTeams: bindApiCall(this, "admin.usergroups.addTeams"),
           /**
+           * @description Add members to an existing organizational usergroup. This method is only available to Enterprise
+           * Grid organizations and to Enterprise+ workspaces with Admin API access.
+           * @see {@link https://docs.slack.dev/reference/methods/admin.usergroups.addUsers `admin.usergroups.addUsers` API reference}.
+           */
+          addUsers: bindApiCall(this, "admin.usergroups.addUsers"),
+          /**
+           * @description Create a new organizational usergroup. This method is only available to Enterprise Grid
+           * organizations and to Enterprise+ workspaces with Admin API access.
+           * @see {@link https://docs.slack.dev/reference/methods/admin.usergroups.create `admin.usergroups.create` API reference}.
+           */
+          create: bindApiCall(this, "admin.usergroups.create"),
+          /**
+           * @description Fetch an organizational usergroup.
+           * @see {@link https://docs.slack.dev/reference/methods/admin.usergroups.fetch `admin.usergroups.fetch` API reference}.
+           */
+          fetch: bindApiCall(this, "admin.usergroups.fetch"),
+          /**
            * @description List the channels linked to an org-level IDP group (user group).
-           * @see {@link https://docs.slack.dev/reference/methods/admin.usergroups.listChannels `admin.teams.usergroups.listChannels` API reference}.
+           * @see {@link https://docs.slack.dev/reference/methods/admin.usergroups.listChannels `admin.usergroups.listChannels` API reference}.
            */
           listChannels: bindApiCall(this, "admin.usergroups.listChannels"),
           /**
            * @description Remove one or more default channels from an org-level IDP group (user group).
-           * @see {@link https://docs.slack.dev/reference/methods/admin.usergroups.removeChannels `admin.teams.usergroups.removeChannels` API reference}.
+           * @see {@link https://docs.slack.dev/reference/methods/admin.usergroups.removeChannels `admin.usergroups.removeChannels` API reference}.
            */
-          removeChannels: bindApiCall(this, "admin.usergroups.removeChannels")
+          removeChannels: bindApiCall(this, "admin.usergroups.removeChannels"),
+          /**
+           * @description Remove one or more default workspaces from an organization-wide IDP Group or Admin Group.
+           * @see {@link https://docs.slack.dev/reference/methods/admin.usergroups.removeTeams `admin.usergroups.removeTeams` API reference}.
+           */
+          removeTeams: bindApiCall(this, "admin.usergroups.removeTeams"),
+          /**
+           * @description Remove members from an existing organizational usergroup. This method is only available to
+           * Enterprise Grid organizations and to Enterprise+ workspaces with Admin API access.
+           * @see {@link https://docs.slack.dev/reference/methods/admin.usergroups.removeUsers `admin.usergroups.removeUsers` API reference}.
+           */
+          removeUsers: bindApiCall(this, "admin.usergroups.removeUsers"),
+          /**
+           * @description Update one or more properties of an existing organizational usergroup.
+           * @see {@link https://docs.slack.dev/reference/methods/admin.usergroups.update `admin.usergroups.update` API reference}.
+           */
+          update: bindApiCall(this, "admin.usergroups.update"),
+          /**
+           * @description Add members to an existing organizational usergroup in bulk via CSV upload. This method is only
+           * available to Enterprise Grid organizations and to Enterprise+ workspaces with Admin API access.
+           * @see {@link https://docs.slack.dev/reference/methods/admin.usergroups.uploadUsers `admin.usergroups.uploadUsers` API reference}.
+           */
+          uploadUsers: bindApiCall(this, "admin.usergroups.uploadUsers")
         },
         users: {
+          access: {
+            /**
+             * @description Pause access across the organization for up to 1,000 frontline members. Success means the
+             * request was queued, not that all updates have completed.
+             * @see {@link https://docs.slack.dev/reference/methods/admin.users.access.pause `admin.users.access.pause` API reference}.
+             */
+            pause: bindApiCall(this, "admin.users.access.pause"),
+            /**
+             * @description Resume access across the organization for up to 1,000 frontline members. Success means the
+             * request was queued, not that all updates have completed.
+             * @see {@link https://docs.slack.dev/reference/methods/admin.users.access.resume `admin.users.access.resume` API reference}.
+             */
+            resume: bindApiCall(this, "admin.users.access.resume")
+          },
           /**
            * @description Add an Enterprise user to a workspace.
            * @see {@link https://docs.slack.dev/reference/methods/admin.users.assign `admin.users.assign` API reference}.
            */
           assign: bindApiCall(this, "admin.users.assign"),
+          /**
+           * @description Deactivate a user from an enterprise organization and all its workspaces.
+           * @see {@link https://docs.slack.dev/reference/methods/admin.users.deactivate `admin.users.deactivate` API reference}.
+           */
+          deactivate: bindApiCall(this, "admin.users.deactivate"),
           /**
            * @description Fetches the expiration timestamp for a guest.
            * @see {@link https://docs.slack.dev/reference/methods/admin.users.getExpiration `admin.users.getExpiration` API reference}.
@@ -23059,6 +23257,43 @@ var require_methods = __commonJS({
         }
       };
       apps = {
+        auth: {
+          external: {
+            /**
+             * @description Delete external auth tokens only on the Slack side
+             * @see {@link https://docs.slack.dev/reference/methods/apps.auth.external.delete `apps.auth.external.delete` API reference}.
+             */
+            delete: bindApiCallWithOptionalArgument(this, "apps.auth.external.delete"),
+            /**
+             * @description Get the access token for the provided token ID
+             * @see {@link https://docs.slack.dev/reference/methods/apps.auth.external.get `apps.auth.external.get` API reference}.
+             */
+            get: bindApiCall(this, "apps.auth.external.get")
+          }
+        },
+        collaborators: {
+          /**
+           * @description Add a collaborator to a managed app
+           * @see {@link https://docs.slack.dev/reference/methods/apps.collaborators.add `apps.collaborators.add` API reference}.
+           */
+          add: bindApiCall(this, "apps.collaborators.add"),
+          /**
+           * @description List collaborators for a managed app
+           * @see {@link https://docs.slack.dev/reference/methods/apps.collaborators.list `apps.collaborators.list` API reference}.
+           */
+          list: bindApiCall(this, "apps.collaborators.list"),
+          /**
+           * @description Remove a collaborator from a managed app
+           * @see {@link https://docs.slack.dev/reference/methods/apps.collaborators.remove `apps.collaborators.remove` API reference}.
+           */
+          remove: bindApiCall(this, "apps.collaborators.remove")
+        },
+        /**
+         * @description Connect an existing app to the calling manager app so the manager app can configure it. The calling
+         * user must be an owner of the app being connected.
+         * @see {@link https://docs.slack.dev/reference/methods/apps.connectManager `apps.connectManager` API reference}.
+         */
+        connectManager: bindApiCall(this, "apps.connectManager"),
         connections: {
           /**
            * @description Generate a temporary Socket Mode WebSocket URL that your app can connect to in order to receive
@@ -23067,6 +23302,12 @@ var require_methods = __commonJS({
            */
           open: bindApiCallWithOptionalArgument(this, "apps.connections.open")
         },
+        /**
+         * @description Disconnect the manager app from a managed app so it is no longer managed. The managed app's developer
+         * regains full control.
+         * @see {@link https://docs.slack.dev/reference/methods/apps.disconnectManager `apps.disconnectManager` API reference}.
+         */
+        disconnectManager: bindApiCall(this, "apps.disconnectManager"),
         event: {
           authorizations: {
             /**
@@ -23091,8 +23332,21 @@ var require_methods = __commonJS({
              * @see {@link https://docs.slack.dev/reference/methods/apps.managed.permissions.set `apps.managed.permissions.set` API reference}.
              */
             set: bindApiCall(this, "apps.managed.permissions.set")
+          },
+          teamAccess: {
+            /**
+             * @description Revoke a managed app's access to workspaces in an org. The app stays installed on the org, and
+             * only the workspace grants named in `team_ids` are removed.
+             * @see {@link https://docs.slack.dev/reference/methods/apps.managed.teamAccess.revoke `apps.managed.teamAccess.revoke` API reference}.
+             */
+            revoke: bindApiCall(this, "apps.managed.teamAccess.revoke")
           }
         },
+        /**
+         * @description Install a managed app on behalf of a manager app.
+         * @see {@link https://docs.slack.dev/reference/methods/apps.managedInstall `apps.managedInstall` API reference}.
+         */
+        managedInstall: bindApiCall(this, "apps.managedInstall"),
         manifest: {
           /**
            * @description Create an app from an app manifest.
@@ -23158,6 +23412,10 @@ var require_methods = __commonJS({
            */
           list: bindApiCallWithOptionalArgument(this, "auth.teams.list")
         },
+        /**
+         * @description Checks authentication & identity.
+         * @see {@link https://docs.slack.dev/reference/methods/auth.test `auth.test` API reference}.
+         */
         test: bindApiCallWithOptionalArgument(this, "auth.test")
       };
       bookmarks = {
@@ -23223,6 +23481,10 @@ var require_methods = __commonJS({
            * @see {@link https://docs.slack.dev/reference/methods/calls.participants.add `calls.participants.add` API reference}.
            */
           add: bindApiCall(this, "calls.participants.add"),
+          /**
+           * @description Registers participants removed from a Call.
+           * @see {@link https://docs.slack.dev/reference/methods/calls.participants.remove `calls.participants.remove` API reference}.
+           */
           remove: bindApiCall(this, "calls.participants.remove")
         }
       };
@@ -23540,7 +23802,7 @@ var require_methods = __commonJS({
         presentComments: bindApiCall(this, "entity.presentComments"),
         /**
          * @description Provide information about the entity to be displayed in the flexpane.
-         * @see {@link https://docs.slack.dev/reference/methods/entity.presentDetails}
+         * @see {@link https://docs.slack.dev/reference/methods/entity.presentDetails `entity.presentDetails` API reference}.
          */
         presentDetails: bindApiCall(this, "entity.presentDetails")
       };
@@ -23644,7 +23906,47 @@ var require_methods = __commonJS({
          * @description Signal the successful completion of a Custom Function.
          * @see {@link https://docs.slack.dev/reference/methods/functions.completeSuccess `functions.completeSuccess` API reference}.
          */
-        completeSuccess: bindApiCall(this, "functions.completeSuccess")
+        completeSuccess: bindApiCall(this, "functions.completeSuccess"),
+        distributions: {
+          permissions: {
+            /**
+             * @description Grant users access to a custom slack function if its permission_type is set to named_entities
+             * @see {@link https://docs.slack.dev/reference/methods/functions.distributions.permissions.add `functions.distributions.permissions.add` API reference}.
+             */
+            add: bindApiCall(this, "functions.distributions.permissions.add"),
+            /**
+             * @description List the access type of a custom slack function and include the users, team or org ids with access if its permission_type is set to named_entities
+             * @see {@link https://docs.slack.dev/reference/methods/functions.distributions.permissions.list `functions.distributions.permissions.list` API reference}.
+             */
+            list: bindApiCall(this, "functions.distributions.permissions.list"),
+            /**
+             * @description Revoke user access to a custom slack function if permission_type set to named_entities
+             * @see {@link https://docs.slack.dev/reference/methods/functions.distributions.permissions.remove `functions.distributions.permissions.remove` API reference}.
+             */
+            remove: bindApiCall(this, "functions.distributions.permissions.remove"),
+            /**
+             * @description Set the access type of a custom slack function and define the users, team or org ids to be granted access if permission_type is set to named_entities
+             * @see {@link https://docs.slack.dev/reference/methods/functions.distributions.permissions.set `functions.distributions.permissions.set` API reference}.
+             */
+            set: bindApiCall(this, "functions.distributions.permissions.set")
+          }
+        },
+        workflows: {
+          steps: {
+            /**
+             * @description List the steps of a specific function of a workflow's versions
+             * @see {@link https://docs.slack.dev/reference/methods/functions.workflows.steps.list `functions.workflows.steps.list` API reference}.
+             */
+            list: bindApiCall(this, "functions.workflows.steps.list"),
+            responses: {
+              /**
+               * @description Download form responses of a workflow
+               * @see {@link https://docs.slack.dev/reference/methods/functions.workflows.steps.responses.export `functions.workflows.steps.responses.export` API reference}.
+               */
+              export: bindApiCall(this, "functions.workflows.steps.responses.export")
+            }
+          }
+        }
       };
       migration = {
         /**
@@ -23666,6 +23968,18 @@ var require_methods = __commonJS({
            * @see {@link https://docs.slack.dev/reference/methods/oauth.v2.access `oauth.v2.access` API reference}.
            */
           access: bindApiCall(this, "oauth.v2.access"),
+          /**
+           * @description Call this to rotate the secret on an old API token with a short secret. Must be paired with a
+           * call to oauth.v2.completeShortTokenRotation to confirm the change.
+           * @see {@link https://docs.slack.dev/reference/methods/oauth.v2.beginShortTokenRotation `oauth.v2.beginShortTokenRotation` API reference}.
+           */
+          beginShortTokenRotation: bindApiCall(this, "oauth.v2.beginShortTokenRotation"),
+          /**
+           * @description Call this to finish rotating the secret on an old API token with a short secret. Must be paired
+           * with a call to oauth.v2.beginShortTokenRotation to start the process.
+           * @see {@link https://docs.slack.dev/reference/methods/oauth.v2.completeShortTokenRotation `oauth.v2.completeShortTokenRotation` API reference}.
+           */
+          completeShortTokenRotation: bindApiCall(this, "oauth.v2.completeShortTokenRotation"),
           /**
            * @description Exchanges a legacy access token for a new expiring access token and refresh token.
            * @see {@link https://docs.slack.dev/reference/methods/oauth.v2.exchange `oauth.v2.exchange` API reference}.
@@ -23772,21 +24086,28 @@ var require_methods = __commonJS({
       search = {
         /**
          * @description Searches for messages and files matching a query.
-         * @see {@link https://docs.slack.dev/reference/methods/search.all search.all` API reference}.
+         * @see {@link https://docs.slack.dev/reference/methods/search.all `search.all` API reference}.
          */
         all: bindApiCall(this, "search.all"),
         /**
          * @description Searches for files matching a query.
-         * @see {@link https://docs.slack.dev/reference/methods/search.files search.files` API reference}.
+         * @see {@link https://docs.slack.dev/reference/methods/search.files `search.files` API reference}.
          */
         files: bindApiCall(this, "search.files"),
         /**
          * @description Searches for messages matching a query.
-         * @see {@link https://docs.slack.dev/reference/methods/search.messages search.messages` API reference}.
+         * @see {@link https://docs.slack.dev/reference/methods/search.messages `search.messages` API reference}.
          */
         messages: bindApiCall(this, "search.messages")
       };
       slackbot = {
+        feedback: {
+          /**
+           * @description List the feedback people gave Slackbot in this org, newest first. Only the last 30 days are kept.
+           * @see {@link https://docs.slack.dev/reference/methods/slackbot.feedback.list `slackbot.feedback.list` API reference}.
+           */
+          list: bindApiCall(this, "slackbot.feedback.list")
+        },
         skillSets: {
           /**
            * @description Creates an empty, private Slackbot skill set and attempts to add it to the caller's library.
@@ -23876,6 +24197,15 @@ var require_methods = __commonJS({
            * @see {@link https://docs.slack.dev/reference/methods/slackbot.skills.update `slackbot.skills.update` API reference}.
            */
           update: bindApiCall(this, "slackbot.skills.update")
+        },
+        traces: {
+          /**
+           * @description List Slackbot traces in this org as OTLP JSON, oldest first. Only the last 30 days are kept.
+           * Traces are loaded once a day, so a trace can take up to a day to show up. When pulling on a schedule, leave a
+           * gap of a day or more between `until` and now.
+           * @see {@link https://docs.slack.dev/reference/methods/slackbot.traces.list `slackbot.traces.list` API reference}.
+           */
+          list: bindApiCall(this, "slackbot.traces.list")
         }
       };
       slackLists = {
@@ -24206,6 +24536,30 @@ var require_methods = __commonJS({
            * @see {@link https://docs.slack.dev/reference/methods/workflows.featured.set `workflows.featured.set` API reference}.
            */
           set: bindApiCall(this, "workflows.featured.set")
+        },
+        triggers: {
+          permissions: {
+            /**
+             * @description Allows users to run a trigger that has its permission type set to named_entities
+             * @see {@link https://docs.slack.dev/reference/methods/workflows.triggers.permissions.add `workflows.triggers.permissions.add` API reference}.
+             */
+            add: bindApiCall(this, "workflows.triggers.permissions.add"),
+            /**
+             * @description Returns the permission type of a trigger and if applicable, includes the entities that have been granted access
+             * @see {@link https://docs.slack.dev/reference/methods/workflows.triggers.permissions.list `workflows.triggers.permissions.list` API reference}.
+             */
+            list: bindApiCall(this, "workflows.triggers.permissions.list"),
+            /**
+             * @description Revoke an entity's access to a trigger that has its permission type set to named_entities
+             * @see {@link https://docs.slack.dev/reference/methods/workflows.triggers.permissions.remove `workflows.triggers.permissions.remove` API reference}.
+             */
+            remove: bindApiCall(this, "workflows.triggers.permissions.remove"),
+            /**
+             * @description Set the permission type for who can run a trigger
+             * @see {@link https://docs.slack.dev/reference/methods/workflows.triggers.permissions.set `workflows.triggers.permissions.set` API reference}.
+             */
+            set: bindApiCall(this, "workflows.triggers.permissions.set")
+          }
         }
       };
     };
@@ -24367,7 +24721,7 @@ var require_WebClient = __commonJS({
        * @param options - arguments for the Web API method
        */
       async apiCall(method, options = {}) {
-        this.logger.debug(`apiCall('${method}') start`);
+        this.logger.debug(`apiCall('${redactUrl(method)}') start`);
         warnDeprecations(method, this.logger);
         warnIfFallbackIsMissing(method, this.logger, options);
         warnIfThreadTsIsNotString(method, this.logger, options);
@@ -24411,7 +24765,7 @@ var require_WebClient = __commonJS({
         if ("ok" in result && result.ok === false) {
           throw new errors_1.WebAPIPlatformError(result);
         }
-        this.logger.debug(`apiCall('${method}') end`);
+        this.logger.debug(`apiCall('${redactUrl(method)}') end`);
         return result;
       }
       paginate(method, options, shouldStop, reduce) {
@@ -24599,7 +24953,7 @@ var require_WebClient = __commonJS({
           if (url.endsWith("/apps.event.authorizations.list")) {
             body.token = void 0;
           }
-          this.logger.debug(`http request url: ${url}`);
+          this.logger.debug(`http request url: ${redactUrl(url)}`);
           this.logger.debug(`http request body: ${JSON.stringify(redact(body))}`);
           const { serializedBody, contentHeaders } = this.serializeBody(body);
           const allHeaders = { ...this.defaultHeaders, ...contentHeaders, ...headers };
@@ -24625,9 +24979,9 @@ var require_WebClient = __commonJS({
                 this.requestQueue.pause();
                 await (0, helpers_1.default)(retrySec * 1e3);
                 this.requestQueue.start();
-                throw new Error(`A rate limit was exceeded (url: ${url}, retry-after: ${retrySec})`);
+                throw new Error(`A rate limit was exceeded (url: ${redactUrl(url)}, retry-after: ${retrySec})`);
               }
-              throw new p_retry_1.AbortError(new Error(`Retry header did not contain a valid timeout (url: ${url}, retry-after header: ${response.headers.get("retry-after")})`));
+              throw new p_retry_1.AbortError(new Error(`Retry header did not contain a valid timeout (url: ${redactUrl(url)}, retry-after header: ${response.headers.get("retry-after")})`));
             }
             if (response.status !== 200) {
               const responseBody = await response.text();
@@ -24830,13 +25184,19 @@ var require_WebClient = __commonJS({
     function buildThreadTsWarningMessage(method) {
       return `The given thread_ts value in the request payload for a ${method} call is a float value. We highly recommend using a string value instead.`;
     }
+    function isSecretUrl(value) {
+      return typeof value === "string" && ["https://hooks.slack.com/", "https://hooks.slack-gov.com/", "wss://"].some((prefix) => value.startsWith(prefix));
+    }
     function redact(body) {
       const flattened = Object.entries(body).map(([key, value]) => {
         if (value === void 0 || value === null) {
           return [];
         }
         let serializedValue = value;
-        if (key.match(/.*token.*/) !== null || key.match(/[Aa]uthorization/)) {
+        if (key.match(/.*token.*/) !== null || key.match(/[Aa]uthorization/) || key === "client_secret" || key === "assertion" || key === "code_verifier" || key === "code" && typeof value === "string" || key === "signing_secret") {
+          serializedValue = "[[REDACTED]]";
+        }
+        if (isSecretUrl(value)) {
           serializedValue = "[[REDACTED]]";
         }
         if (Buffer.isBuffer(value)) {
@@ -24853,6 +25213,9 @@ var require_WebClient = __commonJS({
         }
         return accumulator;
       }, initialValue);
+    }
+    function redactUrl(url) {
+      return isSecretUrl(url) ? "[[REDACTED]]" : url;
     }
   }
 });
@@ -24876,9 +25239,6 @@ var require_dist4 = __commonJS({
     }));
     var __exportStar = exports && exports.__exportStar || function(m, exports2) {
       for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports2, p)) __createBinding(exports2, m, p);
-    };
-    var __importDefault = exports && exports.__importDefault || function(mod) {
-      return mod && mod.__esModule ? mod : { "default": mod };
     };
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.WebClientEvent = exports.WebClient = exports.ChatStreamer = exports.retryPolicies = exports.LogLevel = exports.addAppMetadata = exports.WebAPIRequestError = exports.WebAPIRateLimitedError = exports.WebAPIPlatformError = exports.WebAPIHTTPError = exports.WebAPIFileUploadReadFileDataError = exports.WebAPIFileUploadInvalidArgumentsError = exports.SlackError = exports.ErrorCode = void 0;
@@ -24917,7 +25277,7 @@ var require_dist4 = __commonJS({
     } });
     var retry_policies_1 = require_retry_policies();
     Object.defineProperty(exports, "retryPolicies", { enumerable: true, get: function() {
-      return __importDefault(retry_policies_1).default;
+      return retry_policies_1.retryPolicies;
     } });
     __exportStar(require_request3(), exports);
     __exportStar(require_response2(), exports);
@@ -31383,6 +31743,7 @@ var SUPPORTED_EVENTS = Object.freeze([
   "opened",
   "reopened",
   "ready_for_review",
+  "review_requested",
   "closed",
   "merged",
   "approved",
@@ -31394,12 +31755,14 @@ var DEFAULT_NOTIFY_ON = Object.freeze([
   "opened",
   "reopened",
   "ready_for_review",
+  "review_requested",
   "closed",
   "merged",
   "approved",
   "changes_requested",
   "manual"
 ]);
+var MODES = Object.freeze(["notify", "stale-reminder"]);
 var SLACK_CHANNEL_ID = /^[CGD][A-Z0-9]{6,}$/;
 var ConfigError = class extends Error {
   constructor(message) {
@@ -31417,6 +31780,14 @@ function parseBoolean(value, name, fallback) {
 function parseList(value) {
   return (value || "").split(/[\s,]+/).map((item) => item.trim().toLowerCase()).filter(Boolean);
 }
+function parseNonNegativeInt(value, name, fallback) {
+  if (!value || value.trim() === "") return fallback;
+  const parsed = Number(value.trim());
+  if (!Number.isInteger(parsed) || parsed < 0) {
+    throw new ConfigError(`Input "${name}" deve ser um inteiro maior ou igual a zero (recebido: "${value}").`);
+  }
+  return parsed;
+}
 function parsePrNumber(value) {
   if (!value || value.trim() === "") return void 0;
   const parsed = Number(value.trim());
@@ -31426,6 +31797,10 @@ function parsePrNumber(value) {
   return parsed;
 }
 function readConfig(getInput2) {
+  const mode = (getInput2("mode") || "").trim().toLowerCase() || "notify";
+  if (!MODES.includes(mode)) {
+    throw new ConfigError(`Input "mode" deve ser ${MODES.join(" ou ")} (recebido: "${mode}").`);
+  }
   const dryRun = parseBoolean(getInput2("dry-run"), "dry-run", false);
   const slackToken = (getInput2("slack-token") || "").trim();
   const slackChannelId = (getInput2("slack-channel-id") || "").trim();
@@ -31451,6 +31826,7 @@ function readConfig(getInput2) {
     }
   }
   return {
+    mode,
     slackToken,
     slackChannelId,
     githubToken: (getInput2("github-token") || "").trim(),
@@ -31459,61 +31835,12 @@ function readConfig(getInput2) {
     notifyOn,
     includeDrafts: parseBoolean(getInput2("include-drafts"), "include-drafts", false),
     thread: parseBoolean(getInput2("thread"), "thread", true),
+    updateParent: parseBoolean(getInput2("update-parent"), "update-parent", true),
+    staleDays: parseNonNegativeInt(getInput2("stale-days"), "stale-days", 2),
+    reminderWhenEmpty: parseBoolean(getInput2("reminder-when-empty"), "reminder-when-empty", false),
     prNumber: parsePrNumber(getInput2("pr-number")),
     dryRun,
     failOnError: parseBoolean(getInput2("fail-on-error"), "fail-on-error", true)
-  };
-}
-
-// src/pull-request.js
-var STATUS_LABELS = Object.freeze({
-  opened: "Aberto",
-  reopened: "Reaberto",
-  ready_for_review: "Pronto para revis\xE3o",
-  closed: "Fechado sem merge",
-  merged: "Merge realizado",
-  approved: "Aprovado",
-  changes_requested: "Altera\xE7\xF5es solicitadas",
-  commented: "Revis\xE3o com coment\xE1rios",
-  manual: "Notifica\xE7\xE3o manual"
-});
-function resolveStatus(eventName, payload) {
-  const action = payload?.action;
-  if (eventName === "pull_request" || eventName === "pull_request_target") {
-    if (action === "closed") return payload.pull_request?.merged ? "merged" : "closed";
-    if (["opened", "reopened", "ready_for_review"].includes(action)) return action;
-    return void 0;
-  }
-  if (eventName === "pull_request_review") {
-    if (action !== "submitted") return void 0;
-    const state = String(payload.review?.state || "").toLowerCase();
-    if (["approved", "changes_requested", "commented"].includes(state)) return state;
-    return void 0;
-  }
-  if (eventName === "workflow_dispatch") return "manual";
-  return void 0;
-}
-function toNotification(pr, { status, eventName, actor, repository, review }) {
-  if (!pr) throw new Error("Pull request ausente no contexto do evento.");
-  return {
-    status,
-    statusLabel: STATUS_LABELS[status] || status,
-    eventName,
-    actor: actor || void 0,
-    repository: repository || pr.base?.repo?.full_name,
-    number: pr.number,
-    id: pr.id,
-    title: pr.title,
-    url: pr.html_url,
-    author: pr.user?.login,
-    authorUrl: pr.user?.html_url,
-    draft: Boolean(pr.draft),
-    createdAt: pr.created_at,
-    baseRef: pr.base?.ref,
-    headRef: pr.head?.ref,
-    isFork: Boolean(pr.head?.repo && pr.base?.repo && pr.head.repo.full_name !== pr.base.repo.full_name),
-    reviewer: review?.user?.login,
-    reviewUrl: review?.html_url
   };
 }
 
@@ -31522,6 +31849,7 @@ var STATUS_EMOJI = Object.freeze({
   opened: ":large_green_circle:",
   reopened: ":arrows_counterclockwise:",
   ready_for_review: ":eyes:",
+  review_requested: ":mag:",
   closed: ":red_circle:",
   merged: ":purple_heart:",
   approved: ":white_check_mark:",
@@ -31552,6 +31880,10 @@ ${link(n.url, `#${n.number}`)}` },
   if (n.reviewer) {
     fields.push({ type: "mrkdwn", text: `*Revisor:*
 ${link(n.reviewUrl, n.reviewer)}` });
+  }
+  if (n.requestedReviewer) {
+    fields.push({ type: "mrkdwn", text: `*Revis\xE3o solicitada a:*
+${escapeSlack(n.requestedReviewer)}` });
   }
   const blocks = [
     { type: "header", text: { type: "plain_text", text: title.slice(0, 150), emoji: true } },
@@ -31584,15 +31916,45 @@ ${link(n.reviewUrl, n.reviewer)}` });
 }
 function buildReply(n) {
   const emoji = STATUS_EMOJI[n.status] || ":bell:";
+  const target = n.requestedReviewer ? ` a ${escapeSlack(n.requestedReviewer)}` : "";
   const by = n.reviewer ? ` por ${link(n.reviewUrl, n.reviewer)}` : n.actor ? ` por ${escapeSlack(n.actor)}` : "";
   return {
     text: escapeSlack(`${n.statusLabel}: ${n.repository}#${n.number} "${n.title}"`),
     blocks: [
-      { type: "section", text: { type: "mrkdwn", text: `${emoji} *${escapeSlack(n.statusLabel)}*${by}` } },
+      { type: "section", text: { type: "mrkdwn", text: `${emoji} *${escapeSlack(n.statusLabel)}*${target}${by}` } },
       {
         type: "context",
         elements: [{ type: "mrkdwn", text: `${link(n.url, `#${n.number}`)} \u2022 evento \`${escapeSlack(n.eventName)}\`` }]
       }
+    ]
+  };
+}
+function ageInDays(createdAt, now) {
+  return Math.floor((now - Date.parse(createdAt)) / 864e5);
+}
+function buildReminder(pulls, { repository, staleDays, now, limit = 20 }) {
+  if (pulls.length === 0) {
+    return {
+      text: escapeSlack(`Nenhum PR aguardando revis\xE3o em ${repository}.`),
+      blocks: [
+        { type: "section", text: { type: "mrkdwn", text: `:tada: Nenhum PR aguardando revis\xE3o em *${escapeSlack(repository)}*.` } }
+      ]
+    };
+  }
+  const plural = pulls.length === 1 ? "PR aguardando" : "PRs aguardando";
+  const header = `${pulls.length} ${plural} revis\xE3o h\xE1 ${staleDays} dia(s) ou mais em ${repository}`;
+  const lines = pulls.slice(0, limit).map((pr) => {
+    const days = ageInDays(pr.created_at, now);
+    const title = pr.title.length > 80 ? `${pr.title.slice(0, 79)}\u2026` : pr.title;
+    return `\u2022 ${link(pr.html_url, `#${pr.number} ${title}`)} de ${escapeSlack(pr.user?.login)}, aberto h\xE1 ${days} dia(s)`;
+  });
+  if (pulls.length > limit) lines.push(`\u2026e mais ${pulls.length - limit}.`);
+  return {
+    text: escapeSlack(header),
+    blocks: [
+      { type: "header", text: { type: "plain_text", text: "PRs aguardando revis\xE3o", emoji: true } },
+      { type: "section", text: { type: "mrkdwn", text: `:hourglass_flowing_sand: *${escapeSlack(header)}*` } },
+      { type: "section", text: { type: "mrkdwn", text: lines.join("\n") } }
     ]
   };
 }
@@ -31659,6 +32021,19 @@ async function findThreadTs({ client, channel, repository, number, oldest, maxPa
   }
   return found;
 }
+async function updateMessage({ client, channel, ts, message, metadata }) {
+  try {
+    await client.chat.update({
+      channel,
+      ts,
+      text: message.text,
+      blocks: message.blocks,
+      ...metadata ? { metadata } : {}
+    });
+  } catch (error2) {
+    throw new SlackError(errorCode(error2), error2);
+  }
+}
 async function postMessage({ client, channel, message, threadTs, metadata }) {
   try {
     const result = await client.chat.postMessage({
@@ -31673,6 +32048,118 @@ async function postMessage({ client, channel, message, threadTs, metadata }) {
   } catch (error2) {
     throw new SlackError(errorCode(error2), error2);
   }
+}
+
+// src/reminder.js
+function isStale(pr, reviews, { staleDays, includeDrafts, now }) {
+  if (pr.draft && !includeDrafts) return false;
+  const ageMs = now - Date.parse(pr.created_at);
+  if (ageMs < staleDays * 864e5) return false;
+  const author = pr.user?.login;
+  return !reviews.some((review) => review.user?.login && review.user.login !== author);
+}
+async function runReminder({ core, config, context: context3, listOpenPulls: listOpenPulls2, listReviews: listReviews2, createClient, now = Date.now() }) {
+  const { owner, repo } = context3.repo;
+  const repository = `${owner}/${repo}`;
+  const api = { ...config, owner, repo };
+  let pulls;
+  try {
+    const open2 = await listOpenPulls2(api);
+    pulls = [];
+    for (const pr of open2) {
+      const candidate = isStale(pr, [], { ...config, now });
+      if (!candidate) continue;
+      const reviews = await listReviews2({ ...api, number: pr.number });
+      if (isStale(pr, reviews, { ...config, now })) pulls.push(pr);
+    }
+  } catch (error2) {
+    core.setFailed(`N\xE3o foi poss\xEDvel listar os PRs abertos: ${error2.message}`);
+    return { outcome: "github-error" };
+  }
+  pulls.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+  core.setOutput("stale-count", String(pulls.length));
+  core.info(`${pulls.length} PR(s) sem revis\xE3o h\xE1 ${config.staleDays} dia(s) ou mais.`);
+  for (const pr of pulls) core.info(`#${pr.number} ${pr.title} (${pr.user?.login}, criado em ${pr.created_at})`);
+  if (pulls.length === 0 && !config.reminderWhenEmpty) {
+    core.info("Nenhum PR parado e reminder-when-empty=false. Nada enviado.");
+    return { outcome: "nothing-stale" };
+  }
+  const message = buildReminder(pulls, { repository, staleDays: config.staleDays, now });
+  if (config.dryRun) {
+    core.info("dry-run=true: lembrete montado mas n\xE3o enviado.");
+    core.info(JSON.stringify(message, null, 2));
+    return { outcome: "dry-run", message };
+  }
+  if (!config.slackToken) {
+    core.setFailed('Lembrete n\xE3o enviado: input "slack-token" est\xE1 vazio.');
+    return { outcome: "missing-token" };
+  }
+  try {
+    const result = await postMessage({ client: createClient(config.slackToken), channel: config.slackChannelId, message });
+    core.setOutput("message-ts", result.ts);
+    core.setOutput("channel-id", result.channel);
+    core.info(`Lembrete enviado ao canal ${result.channel} (ts ${result.ts}).`);
+    return { outcome: "sent", result };
+  } catch (error2) {
+    const text = `Falha no envio do lembrete ao Slack: ${error2.message}`;
+    if (config.failOnError) core.setFailed(text);
+    else core.warning(text);
+    return { outcome: "slack-error", error: error2 };
+  }
+}
+
+// src/pull-request.js
+var STATUS_LABELS = Object.freeze({
+  opened: "Aberto",
+  reopened: "Reaberto",
+  ready_for_review: "Pronto para revis\xE3o",
+  review_requested: "Revis\xE3o solicitada",
+  closed: "Fechado sem merge",
+  merged: "Merge realizado",
+  approved: "Aprovado",
+  changes_requested: "Altera\xE7\xF5es solicitadas",
+  commented: "Revis\xE3o com coment\xE1rios",
+  manual: "Notifica\xE7\xE3o manual"
+});
+function resolveStatus(eventName, payload) {
+  const action = payload?.action;
+  if (eventName === "pull_request" || eventName === "pull_request_target") {
+    if (action === "closed") return payload.pull_request?.merged ? "merged" : "closed";
+    if (["opened", "reopened", "ready_for_review", "review_requested"].includes(action)) return action;
+    return void 0;
+  }
+  if (eventName === "pull_request_review") {
+    if (action !== "submitted") return void 0;
+    const state = String(payload.review?.state || "").toLowerCase();
+    if (["approved", "changes_requested", "commented"].includes(state)) return state;
+    return void 0;
+  }
+  if (eventName === "workflow_dispatch") return "manual";
+  return void 0;
+}
+function toNotification(pr, { status, eventName, actor, repository, review, requestedReviewer }) {
+  if (!pr) throw new Error("Pull request ausente no contexto do evento.");
+  return {
+    status,
+    statusLabel: STATUS_LABELS[status] || status,
+    eventName,
+    actor: actor || void 0,
+    repository: repository || pr.base?.repo?.full_name,
+    number: pr.number,
+    id: pr.id,
+    title: pr.title,
+    url: pr.html_url,
+    author: pr.user?.login,
+    authorUrl: pr.user?.html_url,
+    draft: Boolean(pr.draft),
+    createdAt: pr.created_at,
+    baseRef: pr.base?.ref,
+    headRef: pr.head?.ref,
+    isFork: Boolean(pr.head?.repo && pr.base?.repo && pr.head.repo.full_name !== pr.base.repo.full_name),
+    reviewer: review?.user?.login,
+    reviewUrl: review?.html_url,
+    requestedReviewer: requestedReviewer?.login || requestedReviewer?.name || void 0
+  };
 }
 
 // src/run.js
@@ -31715,7 +32202,8 @@ async function run({ core, context: context3, fetchPullRequest: fetchPullRequest
     eventName,
     actor: context3.actor,
     repository: `${context3.repo.owner}/${context3.repo.repo}`,
-    review: payload.review
+    review: payload.review,
+    requestedReviewer: payload.requested_reviewer || payload.requested_team
   });
   if (notification.draft && !config.includeDrafts && status !== "manual") {
     core.info(`PR #${notification.number} \xE9 rascunho e include-drafts=false. Notifica\xE7\xE3o ignorada.`);
@@ -31772,6 +32260,20 @@ async function run({ core, context: context3, fetchPullRequest: fetchPullRequest
       message,
       metadata: config.thread ? threadMetadata(notification.repository, notification.number) : void 0
     });
+    if (threadTs && config.updateParent && !["manual", "commented"].includes(status)) {
+      try {
+        await updateMessage({
+          client,
+          channel,
+          ts: threadTs,
+          message,
+          metadata: threadMetadata(notification.repository, notification.number)
+        });
+        core.info(`Mensagem principal ${threadTs} atualizada para o status "${notification.statusLabel}".`);
+      } catch (error2) {
+        core.warning(`N\xE3o foi poss\xEDvel atualizar a mensagem principal: ${error2.message}`);
+      }
+    }
     core.setOutput("message-ts", result.ts);
     core.setOutput("channel-id", result.channel);
     core.setOutput("thread-ts", threadTs || result.ts);
@@ -31788,12 +32290,35 @@ async function run({ core, context: context3, fetchPullRequest: fetchPullRequest
 }
 
 // src/index.js
-async function fetchPullRequest({ githubToken, githubApiUrl, owner, repo, number }) {
-  if (!githubToken) throw new Error('Input "github-token" \xE9 necess\xE1rio para buscar o PR pela API.');
-  const octokit = getOctokit(githubToken, githubApiUrl ? { baseUrl: githubApiUrl } : {});
-  const { data } = await octokit.rest.pulls.get({ owner, repo, pull_number: number });
+function octokitFor({ githubToken, githubApiUrl }) {
+  if (!githubToken) throw new Error('Input "github-token" \xE9 necess\xE1rio para consultar a API do GitHub.');
+  return getOctokit(githubToken, githubApiUrl ? { baseUrl: githubApiUrl } : {});
+}
+async function fetchPullRequest({ owner, repo, number, ...cfg }) {
+  const { data } = await octokitFor(cfg).rest.pulls.get({ owner, repo, pull_number: number });
   return data;
 }
-run({ core: core_exports, context: context2, fetchPullRequest }).catch((error2) => {
+async function listOpenPulls({ owner, repo, ...cfg }) {
+  const octokit = octokitFor(cfg);
+  return octokit.paginate(octokit.rest.pulls.list, { owner, repo, state: "open", per_page: 100 });
+}
+async function listReviews({ owner, repo, number, ...cfg }) {
+  const octokit = octokitFor(cfg);
+  return octokit.paginate(octokit.rest.pulls.listReviews, { owner, repo, pull_number: number, per_page: 100 });
+}
+async function main() {
+  let mode = "notify";
+  try {
+    mode = readConfig((name) => getInput(name)).mode;
+  } catch {
+  }
+  if (mode === "stale-reminder") {
+    const config = readConfig((name) => getInput(name));
+    if (config.slackToken) setSecret(config.slackToken);
+    return runReminder({ core: core_exports, config, context: context2, listOpenPulls, listReviews, createClient: createSlackClient });
+  }
+  return run({ core: core_exports, context: context2, fetchPullRequest });
+}
+main().catch((error2) => {
   setFailed(`Erro inesperado: ${error2?.message || error2}`);
 });
